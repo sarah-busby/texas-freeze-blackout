@@ -76,7 +76,7 @@ Satelitte radiance rasters are cropped to Houston and mapped before and after th
 
 ```{r}
 # Set houston bbox
-houston_bbox <- st_bbox(c(xmin = -96.5, ymin = 29, xmax = -94.5, ymax = 30.5), crs = st_crs(pre_lights))
+houston_bbox <- st_bbox(c(xmin = -96.5, ymin = 29, xmax = -94.5, ymax = 30.5), crs = st_crs(4326))
 
 # Map night lights in Houston
 map1 <- tm_shape(pre_lights, bbox=houston_bbox) +
@@ -98,21 +98,18 @@ Next, blackout zones are assigned to anywhere that experienced a drop of 200 nW 
 
 ```{r}
 # Find difference in radiance before and after
-light_difference <- pre_lights[1] - post_lights[1]
-
-# Reclassify blackout zones as 1, else 0
-blackout <- (light_difference > 200) * 1
+blackout <- pre_lights - post_lights
 
 # Create blackout mask
-blackout[blackout == 0] <- NA
+blackout[blackout < 200] <- NA
 
 # Crop mask to Houston
-houston_blackout <- st_set_bbox(blackout, houston_bbox)
+houston_crop <- st_crop(blackout, houston_bbox)
 
 # Vectorize and reproject to Texas CRS
-houston_blackout <- st_as_sf(houston_blackout) |> 
+houston_blackout <- st_as_sf(houston_crop, merge=TRUE) |> 
   st_make_valid() |> 
-  st_transform(3083)
+  st_transform(crs=3083)
 ```
 
 ## Exclude highways
@@ -134,9 +131,9 @@ blackout_houses <- st_filter(houses, blackout_no_hw, .predicate = st_intersects)
 # Map houses
 tm_basemap(server = "Esri.WorldTopoMap") +
   tm_shape(blackout_houses) +
-  tm_dots(fill_alpha = 0.25, fill = 'red') +
+  tm_dots(fill_alpha = 0.25, fill = 'red', size=0.3, lwd=0) +
   tm_title("Houston homes in blackout zones\nafter 2021 winter storms") +
-  tm_scalebar(position = c("left", "bottom")) +
+  tm_scalebar(position = c("left", "top")) +
   tm_compass(position = c("right", "bottom")) 
 ```
 
@@ -147,4 +144,4 @@ nrow(blackout_houses)
 ```
 
 ## Reflection
-From the results of the analysis, Houston's nighttime radiance visibly decreases in certain patches across the city following the series of severe winter storms. It is important to note that weather during data collection may affect the amount of radiance captured by the satellite. Still, the resulting power outages can be seen when comparing before and after. When calculating homes impacted by these areas of power outages (defined by areas with a decreased radiance of 200 nW cm-2 sr-1 or more), an estimated 1,522 Houston homes were affected. The majority of these homes are clustered along the central, western neighborhoods of Houston. Noteably, any homes within 200 meters of a highway may be excluded from this number, since highway areas were ignored to account for radiance differences due to traffic patterns. Additionally, the buildings included in the analysis include unlabeled building types which could result in a few non-residential buildings included in the total.
+From the results of the analysis, Houston's nighttime radiance visibly decreases in certain patches across the city following the series of severe winter storms. It is important to note that weather during data collection may affect the amount of radiance captured by the satellite. Still, the resulting power outages can be seen when comparing before and after. When calculating homes impacted by these areas of power outages (defined by areas with a decreased radiance of 200 nW cm-2 sr-1 or more), an estimated 157,967 Houston homes were affected. The majority of these homes are clustered within the central neighborhoods of Houston, with bigger clusters in the West and Northwest, more inland regions of the city. Noteably, any homes within 200 meters of a highway may be excluded from this number, since highway areas were ignored to account for radiance differences due to traffic patterns. Additionally, the buildings included in the analysis include unlabeled building types which could result in a few non-residential buildings included in the total.
